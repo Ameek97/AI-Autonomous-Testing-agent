@@ -171,17 +171,17 @@ const filterRepoTree = (repotree) => {
 
 // Generate test cases
 const generateTests = async (req, res) => {
+  
+ 
   try {
     const receivedRepoId = req.body && req.body.repo && req.body.repo.id;
-    console.log("[GenerateTests:1] Request received", {
-      hasRepoId: Boolean(receivedRepoId),
-      repoId: receivedRepoId,
-    });
+    console.log("GenerateTests Request received", {
+                                     hasRepoId: Boolean(receivedRepoId),
+                                     repoId: receivedRepoId,});
 
     // 1. Get repository details
-    console.log("[GenerateTests:2] Looking up repository", {
-      repoId: receivedRepoId,
-    });
+    console.log(" GenerateTests:2-> Looking up repository", {repoId: receivedRepoId,});
+
     const repo = await getrepo(req.body.repo.id);
     const repoId = repo.id;
     console.log("[GenerateTests:2] Repository found", {

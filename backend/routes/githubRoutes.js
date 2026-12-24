@@ -11,7 +11,7 @@ const router = express.Router();
 router.get("/", startGithubOAuth);
 router.get("/callback", githubCallback);
 router.get("/repos", getGithubRepositories);
-router.post("/generate-tests", generateTests);
+router.post("/generate-tests", generateTests); 
 
 
 
