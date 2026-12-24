@@ -1,13 +1,8 @@
 const pool = require("../db/connections");
 
-// No authentication middleware, session, or user lookup is implemented.
-// The request body is not a source for the user id.
 
-
-
-
-
-
+// save some repository(only meta data about it, not content) into users db, runs when add is called.
+// we have recieved some selected repo from frontend, now we have to save in db
 const saveRepository = async (req, res) => {
   const userId = req.user.id;
 
