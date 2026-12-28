@@ -11,8 +11,11 @@ const worker = new Worker(
         
        const { repoId, userId } = job.data;
 
-    return await generateTests(repoId, userId);
-    
+  //  return await generateTests(repoId, userId);
+        console.log("Processing repository:", repoId);
+        console.log("Requested by user:", userId);
+
+        return await generateTests(repoId, userId);
     },
     { connection }
 );

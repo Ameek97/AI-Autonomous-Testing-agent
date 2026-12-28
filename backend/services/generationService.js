@@ -1,7 +1,18 @@
+const path = require("path");
+const loadenv = require("dotenv");
+
+loadenv.config({
+  path: path.resolve(__dirname, "../.env")
+});
+
 const axios = require("axios");
-const pool = require("../db/connections");
 const { GoogleGenAI, Type } = require("@google/genai");
 
+
+
+const pool = require("../db/connections");
+console.log("DATABASE_URL loaded:", Boolean(process.env.DATABASE_URL));
+console.log("Type:", typeof process.env.DATABASE_URL);
 
 // Get repository details from PostgreSQL
 const getrepofromdb = async (repoId) => {
@@ -253,6 +264,9 @@ if (filteredfiles.length === 0) {
       )
       .join("\n\n");
 
+
+   
+
     // 7. Initialize Gemini
     const ai = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY,
@@ -294,10 +308,21 @@ Important rules:
 - Return the response in the required JSON schema.
 `;
 
+
+   console.log("Prompt characters:", prompt.length);
+
+console.log(
+    "Gemini API key loaded:",
+    Boolean(process.env.GEMINI_API_KEY)
+);
+
+const startTime = Date.now();
+
+
     // 9. Generate structured test cases
     console.log("[GenerateTests:7] Calling Gemini");
     const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
+      model: "gemini-3.5-flash-lite",
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -349,6 +374,13 @@ Important rules:
         },
       },
     });
+
+    console.log(
+    "Gemini took:",
+    (Date.now() - startTime) / 1000,
+    "seconds"
+);
+
     console.log("[GenerateTests:7] Gemini response received", {
       textLength: response.text ? response.text.length : 0,
     });
