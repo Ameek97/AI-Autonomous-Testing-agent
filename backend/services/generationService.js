@@ -1,5 +1,6 @@
 const path = require("path");
 const loadenv = require("dotenv");
+const classifyError = require("../utils/classifyError");
 
 loadenv.config({
   path: path.resolve(__dirname, "../.env")
@@ -16,12 +17,18 @@ console.log("Type:", typeof process.env.DATABASE_URL);
 
 // Get repository details from PostgreSQL
 const getrepofromdb = async (repoId) => {
-  const result = await pool.query(
+
+  let result;
+  try {
+  result = await pool.query(
     `SELECT id, name, full_name, default_branch, user_id
      FROM repositories
      WHERE github_id = $1`,
     [repoId]
   );
+  } catch (error) {
+    throw classifyError(error, "postgres");
+  }
 
   if (result.rows.length === 0) {
     throw new Error("Repository not found");
@@ -35,18 +42,25 @@ const getrepofromdb = async (repoId) => {
     name: repository.name,
     branch: repository.default_branch,
     userId: repository.user_id,
-  };
+  };  
 };
+
 
 
 // Get the user's GitHub access token
 const getUserToken = async (userId) => {
-  const result = await pool.query(
+
+  let result;
+  try {
+  result = await pool.query(
     `SELECT github_access_token
      FROM users
      WHERE id = $1`,
     [userId]
   );
+  } catch (error) {
+    throw classifyError(error, "postgres");
+  }
 
   if (result.rows.length === 0 || !result.rows[0].github_access_token) {
     throw new Error("GitHub access token not found");
@@ -58,6 +72,8 @@ const getUserToken = async (userId) => {
 // Save generated test cases to PostgreSQL
 const saveToDb = async (testCases, repoId, repo) => {
   for (const testCase of testCases) {
+    const targetFiles = JSON.stringify(testCase.targetFiles);
+    try {
     await pool.query(
       `INSERT INTO test_cases (
         user_id, repo_id, repo_name, repo_owner, branch,
@@ -79,11 +95,14 @@ const saveToDb = async (testCases, repoId, repo) => {
         testCase.type,
         testCase.priority,
         testCase.targetRoute,
-        JSON.stringify(testCase.targetFiles),
+        targetFiles,
         testCase.expectedResult,
         "generated",
       ]
     );
+    } catch (error) {
+      throw classifyError(error, "postgres");
+    }
     console.log("[GenerateTests:9] Inserted test case", {
       repoId,
       title: testCase.title,
@@ -95,7 +114,9 @@ const saveToDb = async (testCases, repoId, repo) => {
 
 // Get the repository file tree from GitHub
 const getrepostructure = async (owner, repo, branch, token) => {
-  const response = await axios.get(
+  let response;
+  try {
+  response = await axios.get(
     `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
     {
       headers: {
@@ -104,6 +125,9 @@ const getrepostructure = async (owner, repo, branch, token) => {
       },
     }
   );
+  } catch (error) {
+    throw classifyError(error, "github");
+  }
 
   return response.data.tree;
 };
@@ -155,7 +179,9 @@ const filterRepoTree = (repotree) => {
 
 // Get the content of a file from GitHub
 const getFileContent = async (owner, repo, path, branch, token) => {
-  const response = await axios.get(
+  let response;
+  try {
+  response = await axios.get(
     `https://api.github.com/repos/${owner}/${repo}/contents/${path
       .split("/")
       .map(encodeURIComponent)
@@ -167,6 +193,9 @@ const getFileContent = async (owner, repo, path, branch, token) => {
       },
     }
   );
+  } catch (error) {
+    throw classifyError(error, "github");
+  }
 
   if (!response.data.content) {
     console.error(`No content found for file: ${path}`);
@@ -198,6 +227,8 @@ const generateTests = async (repoId, userId) => {
     console.log(" GenerateTests:2-> Looking up repository", {repoId: repoId,});
 
     const repo = await getrepofromdb(repoId);
+
+
     console.log("[GenerateTests:2] Repository found", {
       id: repo.id,
       name: repo.name,
@@ -321,7 +352,9 @@ const startTime = Date.now();
 
     // 9. Generate structured test cases
     console.log("[GenerateTests:7] Calling Gemini");
-    const response = await ai.models.generateContent({
+    let response;
+    try {
+    response = await ai.models.generateContent({
       model: "gemini-3.5-flash-lite",
       contents: prompt,
       config: {
@@ -374,6 +407,9 @@ const startTime = Date.now();
         },
       },
     });
+    } catch (error) {
+      throw classifyError(error, "gemini");
+    }
 
     console.log(
     "Gemini took:",
@@ -425,7 +461,7 @@ const startTime = Date.now();
   } catch (error) {
     console.error("[GenerateTests:11] Generation failed", error.message);
     console.error(error.stack);
-
+     
     throw error;
   }
 };

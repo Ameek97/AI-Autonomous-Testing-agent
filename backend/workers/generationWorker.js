@@ -25,7 +25,7 @@ worker.on("completed", (job) => {
 });
 
 worker.on("failed", (job, error) => {
-    console.error(`Job ${job?.id} failed:`, error.message);
+    console.error(`Job ${job?.id} failed (${error.name}):`, error.message);
 });
 
 worker.on("error", (error) => {
