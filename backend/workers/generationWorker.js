@@ -1,20 +1,18 @@
 const { Worker } = require("bullmq");
-
+const generateTests = require("../services/generationService");
 const connection = {
     host: "127.0.0.1",
     port: 6379
 };
 
 const worker = new Worker(
-    "test-generation",
+    "test-generation",        // name of the queue
     async (job) => {
-        console.log("Processing job:", job.id);
-        console.log("Job data:", job.data);
+        
+       const { repoId, userId } = job.data;
 
-        // Temporary dummy processing
-        await new Promise(resolve => setTimeout(resolve, 3000));
-
-        return { success: true };
+    return await generateTests(repoId, userId);
+    
     },
     { connection }
 );
