@@ -6,6 +6,7 @@ const githubRoutes = require("./routes/githubRoutes");
 const repositoryRoutes = require("./routes/repositoryRoutes");
 const testcaseRoutes = require("./routes/testcaseRoutes");
 const authRoutes = require("./routes/authRoutes");
+const jobRoutes = require("./routes/jobRoutes");
 const app = express();
 const PORT = process.env.PORT || 5001;
 
@@ -23,6 +24,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/github", githubRoutes);
 app.use("/api/repositories", repositoryRoutes);
 app.use("/api/testcase/", testcaseRoutes);
+app.use("/api/jobs", jobRoutes);
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
