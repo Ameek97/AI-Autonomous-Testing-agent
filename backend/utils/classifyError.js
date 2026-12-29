@@ -2,7 +2,25 @@ const {RetryableError, NonRetryableError } = require("../errors/errorTypes.js");
 
 // will throw either retryable error or non retryable error, these are our custom error classes
 
-function classifyError(error, source) {
+function classifyError(error, source, signal) {
+
+    // Axios and the Gemini SDK may replace the deadline reason with a cancellation error.
+    if ((source === "github" || source === "gemini") && (
+        error.name === "TimeoutError" ||
+        (signal?.aborted && signal.reason?.name === "TimeoutError" &&
+            (error.name === "AbortError" || error.name === "CanceledError" || error.code === "ERR_CANCELED"))
+    )) {
+        return new RetryableError(`${source} request timed out`);
+    }
+
+    if (source === "postgres" && (
+        (error.code === "57014" && error.message === "canceling statement due to statement timeout") ||
+        error.message === "timeout exceeded when trying to connect" ||
+        error.message === "Connection terminated due to connection timeout" ||
+        error.message === "timeout expired"
+    )) {
+        return new RetryableError("PostgreSQL request timed out");
+    }
 
     if (source === "github") {
 

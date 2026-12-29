@@ -1,6 +1,7 @@
 const path = require("path");
 const loadenv = require("dotenv");
 const classifyError = require("../utils/classifyError");
+const { NonRetryableError } = require("../errors/errorTypes.js");
 
 loadenv.config({
   path: path.resolve(__dirname, "../.env")
@@ -31,7 +32,7 @@ const getrepofromdb = async (repoId) => {
   }
 
   if (result.rows.length === 0) {
-    throw new Error("Repository not found");
+    throw new NonRetryableError("Repository not found");
   }
 
   const repository = result.rows[0];
@@ -115,10 +116,13 @@ const saveToDb = async (testCases, repoId, repo) => {
 // Get the repository file tree from GitHub
 const getrepostructure = async (owner, repo, branch, token) => {
   let response;
+  const signal = AbortSignal.timeout(15000);
   try {
   response = await axios.get(
     `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
     {
+      timeout: 10000,        // wait for promise for 10 sec
+      signal,                // abort signal, can be triggered by user
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/vnd.github+json",
@@ -126,7 +130,7 @@ const getrepostructure = async (owner, repo, branch, token) => {
     }
   );
   } catch (error) {
-    throw classifyError(error, "github");
+    throw classifyError(error, "github", signal);
   }
 
   return response.data.tree;
@@ -180,6 +184,7 @@ const filterRepoTree = (repotree) => {
 // Get the content of a file from GitHub
 const getFileContent = async (owner, repo, path, branch, token) => {
   let response;
+  const signal = AbortSignal.timeout(15000);
   try {
   response = await axios.get(
     `https://api.github.com/repos/${owner}/${repo}/contents/${path
@@ -187,6 +192,8 @@ const getFileContent = async (owner, repo, path, branch, token) => {
       .map(encodeURIComponent)
       .join("/")}?ref=${encodeURIComponent(branch)}`,
     {
+      timeout: 10000,
+      signal,
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/vnd.github+json",
@@ -194,7 +201,7 @@ const getFileContent = async (owner, repo, path, branch, token) => {
     }
   );
   } catch (error) {
-    throw classifyError(error, "github");
+    throw classifyError(error, "github", signal);
   }
 
   if (!response.data.content) {
@@ -266,7 +273,7 @@ const generateTests = async (repoId, userId) => {
     });
 
 if (filteredfiles.length === 0) {
-    throw new Error("No supported source files found in the repository"); }
+    throw new NonRetryableError("No supported source files found in the repository"); }
 
     // 5. Fetch file contents
     console.log("[GenerateTests:6] Fetching file contents", {
@@ -353,11 +360,13 @@ const startTime = Date.now();
     // 9. Generate structured test cases
     console.log("[GenerateTests:7] Calling Gemini");
     let response;
+    const signal = AbortSignal.timeout(120000);
     try {
     response = await ai.models.generateContent({
       model: "gemini-3.5-flash-lite",
       contents: prompt,
       config: {
+        abortSignal: signal,
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,
@@ -408,7 +417,7 @@ const startTime = Date.now();
       },
     });
     } catch (error) {
-      throw classifyError(error, "gemini");
+      throw classifyError(error, "gemini", signal);
     }
 
     console.log(
