@@ -72,44 +72,77 @@ const getUserToken = async (userId) => {
 
 // Save generated test cases to PostgreSQL
 const saveToDb = async (testCases, repoId, repo) => {
-  for (const testCase of testCases) {
-    const targetFiles = JSON.stringify(testCase.targetFiles);
-    try {
-    await pool.query(
-      `INSERT INTO test_cases (
-        user_id, repo_id, repo_name, repo_owner, branch,
-        title, description, type, priority, target_route,
-        target_files, expected_result, status
-      )
-      VALUES (
-        $1, $2, $3, $4, $5, $6, $7,
-        $8, $9, $10, $11::jsonb, $12, $13
-      )`,
-      [
-        repo.userId,
-        repoId,
-        repo.name,
-        repo.owner,
-        repo.branch,
-        testCase.title,
-        testCase.description,
-        testCase.type,
-        testCase.priority,
-        testCase.targetRoute,
-        targetFiles,
-        testCase.expectedResult,
-        "generated",
-      ]
-    );
-    } catch (error) {
-      throw classifyError(error, "postgres");
+ 
+  const rows = testCases.map((testCase) => [
+    repo.userId,
+    repoId,
+    repo.name,
+    repo.owner,
+    repo.branch,
+    testCase.title,
+    testCase.description,
+    testCase.type,
+    testCase.priority,
+    testCase.targetRoute,
+    JSON.stringify(testCase.targetFiles),
+    testCase.expectedResult,
+    "generated",]);
+
+  let client;
+
+  try {
+    client = await pool.connect();
+      } catch (error) { 
+           throw classifyError(error, "postgres"); }
+
+  let discardClient = false;
+
+  try {
+
+    // begin the transaction
+    await client.query("BEGIN");
+
+    for (const values of rows) {
+      await client.query(
+        `INSERT INTO test_cases (
+          user_id, repo_id, repo_name, repo_owner, branch,
+          title, description, type, priority, target_route,
+          target_files, expected_result, status
+        )
+        VALUES (
+          $1, $2, $3, $4, $5, $6, $7,
+          $8, $9, $10, $11::jsonb, $12, $13
+        )`,
+        values
+      );
     }
+
+    // transaction ended, all testcases saved  
+    await client.query("COMMIT");
+
+  } catch (error) { 
+    
+    //  roll back, it failed midway
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      discardClient = true;
+      console.error("Rollback failed:", rollbackError.message); }
+
+    throw classifyError(error, "postgres");
+  } finally {
+    client.release(discardClient);
+  }
+
+  // Log only after the transaction has committed.
+  for (const testCase of testCases) {
     console.log("[GenerateTests:9] Inserted test case", {
       repoId,
-      title: testCase.title,
-    });
-  }
+      title: testCase.title,}); }
+
+      
 };
+
 
 
 
