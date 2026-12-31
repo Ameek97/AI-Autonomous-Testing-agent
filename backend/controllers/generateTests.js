@@ -1,6 +1,7 @@
 const axios = require("axios");
 const pool = require("../db/connections");
 const { GoogleGenAI, Type } = require("@google/genai");
+const { randomUUID } = require("crypto");
 
 // Save generated test cases to PostgreSQL
 const saveToDb = async (testCases, repoId, repo) => {
@@ -183,7 +184,8 @@ const generateTests = async (req, res) => {
 
         const job = await generationQueue.add("generate-tests", {
                                                                  repoId,
-                                                                 userId });
+                                                                 userId },
+                                                                 {jobId: randomUUID()} );// create a random id for each job, not incrementing defualt one
 
         return res.status(202).json({
             message: "Test case generation initiated",
