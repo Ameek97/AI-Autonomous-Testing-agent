@@ -71,7 +71,7 @@ const getUserToken = async (userId) => {
 };
 
 // Save generated test cases to PostgreSQL
-const saveToDb = async (testCases, repoId, repo) => {
+const saveToDb = async (testCases, repoId, repo, jobId) => {
  
   const rows = testCases.map((testCase) => [
     repo.userId,
@@ -116,6 +116,15 @@ const saveToDb = async (testCases, repoId, repo) => {
         values
       );
     }
+
+ {/*these testcases have been saved, so we store
+    this job in completed jobs db, so if the bullmq crashes before  marking these jobs as completed */}
+   
+    await client.query(  
+    `INSERT INTO processed_generation_jobs
+     (job_id, repo_id, test_count)
+     VALUES ($1, $2, $3)`,
+    [jobId, repoId, testCases.length]);     
 
     // transaction ended, all testcases saved  
     await client.query("COMMIT");
@@ -254,7 +263,7 @@ const getFileContent = async (owner, repo, path, branch, token) => {
 };
 
 
-const generateTests = async (repoId, userId) => {
+const generateTests = async (repoId, userId, jobId) => {
   
  
   try {
@@ -265,6 +274,19 @@ const generateTests = async (repoId, userId) => {
 
     // 1. Get repository details
     console.log(" GenerateTests:2-> Looking up repository", {repoId: repoId,});
+
+    // first we have to ensure that this job id has been completed or not in the db.
+    const res = await pool.query(
+    `SELECT test_count
+     FROM processed_generation_jobs
+     WHERE job_id = $1`,
+    [jobId]);
+
+    if (res.rows.length > 0) {
+       return {
+          message: "Test cases already generated",
+          count: res.rows[0].test_count }; }
+
 
     const repo = await getrepofromdb(repoId);
 
@@ -485,7 +507,7 @@ const startTime = Date.now();
       count: testCases.length,
       repoId,
     });
-    await saveToDb(testCases, repo.id, repo);
+    await saveToDb(testCases, repo.id, repo,jobId);
     console.log("[GenerateTests:9] All test cases saved", {
       count: testCases.length,
     });

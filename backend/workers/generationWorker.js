@@ -18,7 +18,7 @@ const worker = new Worker(
         console.log("Processing repository:", repoId);
         console.log("Requested by user:", userId);
 
-        return await generateTests(repoId, userId);
+        return await generateTests(repoId, userId, job.id); // we send job id to check the db wheteher it has been executed already
     } catch (error) {
       
 
